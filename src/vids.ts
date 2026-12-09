@@ -328,13 +328,18 @@ async function ensureComposer(page: Page, panel: Locator): Promise<void> {
 
 // A preset or the user's own avatar as the character of a Create clip: it shows as a chip "@Mia" (button "Remove
 // avatar"), and the prompt can call it by that name.
-async function attachAvatar(page: Page, tab: Locator, name: string): Promise<void> {
+// The composer shows an "Avatar" button directly in some layouts; in others it sits inside "Add avatar or ingredients".
+async function clickAvatarButton(page: Page, tab: Locator): Promise<void> {
   const direct = tab.getByRole("button", { name: "Avatar", exact: true });
   if (await direct.isVisible().catch(() => false)) await direct.click();
   else {
     await tab.getByRole("button", { name: "Add avatar or ingredients" }).click();
     await page.getByRole("button", { name: "Avatar", exact: true }).last().click();
   }
+}
+
+async function attachAvatar(page: Page, tab: Locator, name: string): Promise<void> {
+  await clickAvatarButton(page, tab);
   const dialog = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Avatars" }) });
   await dialog.waitFor({ timeout: 15_000 });
   const radio = dialog.getByRole("radio", { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(:|$)`, "i") }).first();
@@ -885,7 +890,7 @@ export async function listAvatars(video?: string): Promise<{ group: string; name
   await panel.getByRole("tab", { name: "Create" }).click();
   const tab = panel.getByRole("tabpanel", { name: "Create" });
   await clearAttachments(page, tab);
-  await tab.getByRole("button", { name: "Avatar", exact: true }).click();
+  await clickAvatarButton(page, tab);
   const dialog = page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Avatars" }) });
   await dialog.waitFor({ timeout: 15_000 });
   const out: { group: string; name: string; voice: string }[] = [];
@@ -898,7 +903,7 @@ export async function listAvatars(video?: string): Promise<{ group: string; name
     });
     for (const radio of await group.getByRole("radio").all()) {
       const label = (await radio.getAttribute("aria-label")) ?? (await radio.innerText());
-      const m = label.match(/^([^:]+):\s*(.+?)(?:\s*\((?:Classic, )?preset\))?$/);
+      const m = label.match(/^([^:]+):\s*(.+?)(?:\s*\((?:(?:Classic|Clássico), )?preset\))?$/);
       out.push({ group: g, name: (m?.[1] ?? label).trim(), voice: (m?.[2] ?? "").trim() });
     }
   }
@@ -913,10 +918,11 @@ export async function listVoices(video?: string): Promise<{ name: string; descri
   await panel.getByRole("button", { name: "Change the voice" }).click();
   const dialog = page.getByRole("dialog", { name: "Select a voice" });
   await dialog.waitFor({ timeout: 15_000 });
-  const labels = await dialog.getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+  // The rows are menu items in one build and menuitemradio in another, and their label is a sentence in the page's language.
+  const labels = await dialog.getByRole("menuitem").or(dialog.getByRole("menuitemradio")).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
   await dialog.getByRole("button", { name: "Close dialog" }).click().catch(() => dismiss(page));
   return labels
-    .map((l) => l.match(/voices\.\s*(\S+) voice that is (.+?)\.\s*Press enter/))
+    .map((l) => l.match(/voices\.\s*(\S+) voice that is (.+?)\.\s*Press enter/) ?? l.match(/vozes\.\s*Uma voz de (\S+) que seja (.+?)\.\s*Pressione Enter/))
     .filter((m): m is RegExpMatchArray => Boolean(m))
     .map((m) => ({ name: m[1], description: m[2] }));
 }
@@ -1124,7 +1130,7 @@ export async function makeVoiceover(o: { video?: string; project: string; script
   page.on("response", watch);
   const t0 = Date.now();
   try {
-    await panel.getByRole("button", { name: /^(Insert|Update) voiceover$/ }).click();
+    await panel.getByRole("button", { name: /^(Insert voiceover|Update voiceover)$/ }).click();
     const replace = page.getByRole("dialog", { name: "Replace existing voiceover?" });
     if (await replace.waitFor({ timeout: 3000 }).then(() => true, () => false)) await replace.getByRole("button", { name: "Replace" }).click();
     const deadline = Date.now() + (o.timeout_seconds ?? 300) * 1000;

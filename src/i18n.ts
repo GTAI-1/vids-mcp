@@ -32,6 +32,43 @@ export const PT: Record<string, string> = {
   Landscape: "Paisagem",
   Portrait: "Retrato",
   "Video duration": "Duração do vídeo",
+  "Add video": "Adicionar vídeo",
+  "Add image": "Adicionar imagem",
+  Upload: "Fazer upload",
+  // AI avatar and AI voiceover sheets, Avatars and voice dialogs
+  "AI avatar": "Avatar de IA",
+  "AI voiceover": "Narração com IA",
+  Scripts: "Roteiros",
+  "Previous script": "Script anterior",
+  Preview: "Prévia",
+  "Change the avatar": "Mudar o avatar",
+  "Change the voice": "Mudar a voz",
+  "Insert voiceover": "Inserir narração",
+  Avatars: "Avatares",
+  "Select a voice": "Selecionar uma voz",
+  "Close dialog": "Fechar caixa de diálogo",
+  // Music and captions sheets
+  "Generate a song": "Gere uma música",
+  Duration: "Duração",
+  "30 second clip": "Clipe de 30 segundos",
+  "Full song": "Música inteira",
+  "Apply to": "Aplicar a",
+  "All scenes": "Todas as cenas",
+  "Current scene": "Cena atual",
+  // Editor shell
+  "Show timing": "Mostrar marcação de tempo",
+  "Zoom to fit timeline": "Ajuste a visualização da linha do tempo com o recurso de zoom",
+  "New scene (Ctrl+M)": "Nova cena (Ctrl+M)",
+  // Menu bar
+  File: "Arquivo",
+  Download: "Baixar",
+  "MP4 video": "Vídeo MP4",
+  "GIF animation": "Animação GIF",
+  Scene: "Cena",
+  "Delete scene": "Excluir cena",
+  Delete: "Excluir",
+  Arrange: "Organizar",
+  Order: "Ordenar",
 };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -62,6 +99,17 @@ export function matchBothLanguages(page: Page): void {
     proto.getByRole = function (role: string, o?: { name?: string | RegExp; exact?: boolean }) {
       return byRole.call(this, role, o?.name === undefined ? o : { ...o, name: both(o.name, o.exact) });
     };
+    // Locator.filter({ hasText, hasNotText }) matches on the page's own words too.
+    if (proto.filter && proto.getByRole && proto.nth) {
+      const filter = proto.filter;
+      proto.filter = function (o?: { hasText?: string | RegExp; hasNotText?: string | RegExp }) {
+        if (!o || (o.hasText === undefined && o.hasNotText === undefined)) return filter.call(this, o);
+        const t = { ...o };
+        if (t.hasText !== undefined) t.hasText = both(t.hasText);
+        if (t.hasNotText !== undefined) t.hasNotText = both(t.hasNotText);
+        return filter.call(this, t);
+      };
+    }
     for (const m of ["getByText", "getByLabel", "getByPlaceholder", "getByTitle"]) {
       const orig = proto[m];
       proto[m] = function (t: string | RegExp, o?: { exact?: boolean }) {
