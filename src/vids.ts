@@ -55,7 +55,7 @@ export async function status(): Promise<Record<string, unknown>> {
   if (!/docs\.google\.com\/videos/.test(page.url())) await page.goto(inEnglish(vidsHome()), { waitUntil: "domcontentloaded" });
   await pause(page, 1500);
   const account = await page
-    .getByRole("button", { name: /^Google Account:/ })
+    .getByRole("button", { name: /^(?:Google Account|Conta do Google):/ })
     .first()
     .getAttribute("aria-label", { timeout: 8000 })
     .catch(() => null);
@@ -63,7 +63,7 @@ export async function status(): Promise<Record<string, unknown>> {
   const inEditor = EDITOR_PATH.test(page.url());
   return {
     signed_in: signedIn,
-    account: account?.replace(/^Google Account:\s*/, "").replace(/\s+/g, " ").trim() ?? null,
+    account: account?.replace(/^(?:Google Account|Conta do Google):\s*/, "").replace(/\s+/g, " ").trim() ?? null,
     page: page.url(),
     video: inEditor
       ? {
@@ -786,7 +786,7 @@ async function isOff(l: Locator): Promise<boolean> {
 // only reads: tabs are switched and the settings popover opened, nothing is filled in or generated.
 export async function planCheck(o: { video?: string }): Promise<Record<string, unknown>> {
   const page = await editorPage(o.video);
-  const account = (await page.getByRole("button", { name: /^Google Account:/ }).first().getAttribute("aria-label").catch(() => "")) ?? "";
+  const account = (await page.getByRole("button", { name: /^(?:Google Account|Conta do Google):/ }).first().getAttribute("aria-label").catch(() => "")) ?? "";
   const rail = page.getByRole("toolbar", { name: "Insertion" });
   const has = async (name: string) => (await rail.getByRole("button", { name }).count()) > 0;
   const panel = await openPanel(page, "ai_video");
@@ -821,7 +821,7 @@ export async function planCheck(o: { video?: string }): Promise<Record<string, u
   const said = await limitText(page);
   const free = /Upgrade to unlock higher video generation limits/.test(await page.evaluate(() => document.body.innerText).catch(() => ""));
   return {
-    account: account.replace(/^Google Account:\s*/, "").replace(/\s+/g, " ").trim(),
+    account: account.replace(/^(?:Google Account|Conta do Google):\s*/, "").replace(/\s+/g, " ").trim(),
     account_index: vidsAccount,
     plan: free || !tabs.edit ? "free (Vids shows upgrade offers)" : "paid (no upgrade offers seen)",
     clips_left_this_month: range ? !range.locked : undefined,
@@ -847,7 +847,7 @@ export async function switchAccount(o: { account: string }): Promise<Record<stri
     if (/^\d+$/.test(want) && Number(want) !== n) continue;
     await page.goto(inEnglish(`https://docs.google.com/videos/u/${n}/`), { waitUntil: "domcontentloaded" });
     await pause(page, 1500);
-    const label = ((await page.getByRole("button", { name: /^Google Account:/ }).first().getAttribute("aria-label", { timeout: 8000 }).catch(() => "")) ?? "").replace(/^Google Account:\s*/, "").replace(/\s+/g, " ").trim();
+    const label = ((await page.getByRole("button", { name: /^(?:Google Account|Conta do Google):/ }).first().getAttribute("aria-label", { timeout: 8000 }).catch(() => "")) ?? "").replace(/^(?:Google Account|Conta do Google):\s*/, "").replace(/\s+/g, " ").trim();
     if (!label || seen.includes(label)) break;
     seen.push(label);
     if (/^\d+$/.test(want) || label.toLowerCase().includes(want)) {
