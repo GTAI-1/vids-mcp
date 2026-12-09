@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { matchBothLanguages } from "./i18n.js";
 
 export const VIDS_HOME_URL = "https://docs.google.com/videos/u/0/";
 // Which signed-in Google account Vids is used with: the N in /u/N/. A Chrome signed in to two accounts opens a
@@ -98,9 +99,11 @@ export async function getVidsPage(): Promise<Page> {
   }
   if (page) {
     noteAccount(page.url());
+    matchBothLanguages(page);
     return page;
   }
   const fresh = await context.newPage();
+  matchBothLanguages(fresh);
   await fresh.goto(inEnglish(vidsHome()), { waitUntil: "domcontentloaded" });
   return fresh;
 }
